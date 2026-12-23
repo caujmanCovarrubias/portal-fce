@@ -11,7 +11,7 @@
 
 ### Autenticación y autorización
 
-La cookie de sesión es opaca, `Secure`, `HttpOnly`, `SameSite=Lax`, sin atributo `Domain`, bajo el origen común propuesto en ARQ-01. El token de sesión no se devuelve en JSON. FastAPI verifica la sesión y los permisos actuales; los permisos de la interfaz no sustituyen esa comprobación. La desactivación revoca las sesiones existentes y la reactivación no las restaura (ARQ-04).
+La cookie de sesión es opaca, `Secure`, `HttpOnly`, `SameSite=Lax`, sin atributo `Domain`, bajo el origen común propuesto en ARQ-01. El token de sesión no se devuelve en JSON. FastAPI verifica en el servidor que la cuenta siga activa, que la sesión no esté revocada y que el instante actual sea estrictamente anterior tanto al vencimiento absoluto como al vencimiento por inactividad. Una sesión que alcanzó cualquiera de los dos límites no se renueva. FastAPI comprueba también los permisos actuales; los permisos de la interfaz no sustituyen esa comprobación. La desactivación revoca las sesiones existentes y la reactivación no las restaura. Los plazos iniciales y las actividades que renuevan la inactividad se definen en [ARQ-07](security-design.md#4-gestión-de-sesiones-y-csrf); ID-01 e ID-03 no renuevan la actividad.
 
 Las mutaciones administrativas verifican el origen y `X-CSRF-Token`. ID-01 emite una prueba breve para el login, ligada al navegador sin crear una sesión administrativa. Tras el login, el token CSRF queda ligado a la sesión actual. El cierre revoca en servidor y elimina la cookie. Las rutas públicas ignoran las credenciales administrativas al construir sus respuestas.
 
@@ -45,9 +45,11 @@ Las rutas de las tablas se muestran sin `/api/v1`. Los códigos son las respuest
 | **ED-01 · `GET /admin/publicaciones`** | Listar publicaciones para trabajo editorial. `publicaciones.leer`. | Paginación y `estado?` efectivo → `Pagina<FilaEditorial>`, por última modificación e ID descendentes. | `200`, `422`. | Soporte a RF-008–010, RF-014–015 |
 | **ED-02 · `POST /admin/publicaciones`** | Crear borrador con enlace generado por el backend. `publicaciones.crear`. | `BorradorNuevo` → `PublicacionAdmin`, `Location` y `ETag` de ED-03. | `201`, `409` para conflicto no resuelto, `422`. | RF-008, RF-010, RF-016, RF-018–022, RF-024–025 |
 | **ED-03 · `GET /admin/publicaciones/{publicacion_id}`** | Leer datos estructurados para editar. `publicaciones.leer` sobre el recurso. | ID → `PublicacionAdmin` y `ETag`. | `200`, `404`. | Soporte a RF-009, RF-025, RF-027 |
-| **ED-04 · `PATCH /admin/publicaciones/{publicacion_id}`** | Editar o transicionar de forma condicional. Permiso según variante. | ID, `If-Match`, `EdicionEditorial` o `TransicionEditorial` → `PublicacionAdmin` y `ETag`. | `200`, `404`, `409`, `412`, `422`, `428`. | RF-009–010, RF-012, RF-014–022, RF-024–025, RF-027 |
+| **ED-04 · `PATCH /admin/publicaciones/{publicacion_id}`** | Editar o transicionar de forma condicional. Permiso según variante; cambiar el vencimiento de una vigente requiere además `publicaciones.archivar`. | ID, `If-Match`, `EdicionEditorial` o `TransicionEditorial` → `PublicacionAdmin` y `ETag`. | `200`, `403`, `404`, `409`, `412`, `422`, `428`. | RF-009–010, RF-012, RF-014–022, RF-024–025, RF-027 |
 
 `editar` requiere `publicaciones.editar` y, si cambia la prioridad, `publicaciones.priorizar`. Cambiar el responsable a otra cuenta requiere `publicaciones.asignar_responsable`. Referenciar un documento como fuente requiere permiso para consultarlo. Las transiciones exigen `publicaciones.publicar`, `publicaciones.archivar` o `publicaciones.retirar`, respectivamente. ED-03 no habilita previsualización pública de borradores (RF-011, *Should*).
+
+En la variante `editar`, FastAPI compara el `vence_en` solicitado con el actual y comprueba el estado efectivo bajo el bloqueo de la publicación. Fijar, adelantar, posponer o quitar el vencimiento de una publicación vigente exige `publicaciones.archivar` además de `publicaciones.editar`, aunque la fecha propuesta sea futura. Omitir `vence_en`, enviar el mismo valor o preparar la vigencia de un borrador no exige ese permiso adicional. Si falta el permiso requerido, ED-04 devuelve `403` sin aplicar cambios. El vencimiento automático sigue siendo una operación interna.
 
 ### 2.4 Administrativo — catálogos (BE-03)
 
@@ -103,7 +105,7 @@ En los esquemas, `?` significa **se puede omitir** y `| null` significa **admite
 |---|---|
 | `Credenciales` | `identificador_acceso: Texto`; `contrasena: Texto`, no vacía. Ambos son solo de entrada. |
 | `PruebaCsrf` | `token_csrf: Texto` opaco; `expira_en: Instante`. |
-| `SesionVista` | `actor: {id: ID, nombre: Texto}`; `expira_en: Instante`; `capacidades: Capacidad[]`, sin repetidos. `Capacidad` es uno de los permisos concretos enumerados en la sección 2. |
+| `SesionVista` | `actor: {id: ID, nombre: Texto}`; `expira_en: Instante`; `capacidades: Capacidad[]`, sin repetidos. `expira_en` es el límite absoluto de la sesión; no garantiza que siga válida hasta ese instante, ya que puede invalidarse antes por inactividad, revocación o desactivación de la cuenta. `Capacidad` es uno de los permisos concretos enumerados en la sección 2. |
 | `SesionIniciada` | Campos de `SesionVista` y `csrf: PruebaCsrf`, ligado a la sesión nueva. |
 | `FuenteNueva` | `descripcion_fuente?: Texto | null`; `localizador?: Texto | null`; `documento_id?: ID | null`. Al menos uno debe respaldar una fuente identificable y autorizada. El servidor no visita el localizador para registrarlo. |
 | `FuenteEdicion` / `FuenteVista` | Edición: `FuenteNueva` más `fuente_id?: ID` de la misma publicación. Vista: `fuente_id: ID`; `descripcion_fuente: Texto | null`; `localizador: Texto | null`; `documento_id: ID | null`. |
@@ -373,8 +375,8 @@ Este contrato no incorpora programación, previsualización pública, navegació
 
 | Escenario | Comprobación |
 |---|---|
-| **Identidad y acceso** | Login y cierre; credenciales inválidas indistinguibles; CSRF inválido rechazado; permiso insuficiente; sesión antigua inválida después de desactivar y reactivar. |
-| **Edición y vigencia** | Borrador incompleto privado; publicación inválida rechazada; edición que elimina la última fuente rechazada; vencimiento fuera de portada pero visible como histórico; retiro sin detalle ni descarga contextual. |
+| **Identidad y acceso** | Login y cierre; credenciales inválidas indistinguibles; CSRF inválido rechazado; permiso insuficiente. Con reloj controlado, comprobar `401` al alcanzar el límite absoluto o el de inactividad; la actividad válida solo desplaza el de inactividad, mientras que ID-01 e ID-03 no lo desplazan. `expira_en` permanece fijo y un valor futuro no evita el rechazo por inactividad, revocación o desactivación. Una sesión anterior sigue inválida después de reactivar la cuenta. |
+| **Edición y vigencia** | Borrador incompleto privado; publicación inválida o edición que elimina la última fuente rechazadas. Con `publicaciones.editar` pero sin `publicaciones.archivar`, fijar, cambiar o quitar el vencimiento de una vigente devuelve `403` sin escrituras. Con ambas capacidades y ETag vigente se acepta el cambio si cumple las demás reglas. Omitir o conservar `vence_en`, o editarlo en un borrador, no requiere la capacidad adicional. Al vencer, la publicación sale de portada y sigue en histórico; al retirarla, pierde detalle y descarga contextual. |
 | **ETag y bloqueo** | Dos solicitudes con un ETag: una confirma y la otra recibe `412`; lectura de versión bajo bloqueo; rechazo de `*`, etiquetas débiles, listas y cruces de recurso; `428` si falta el encabezado. Un fallo revierte actualización y auditoría. |
 | **Cambio documental y fecha** | Añadir o quitar un adjunto o cambiar la imagen eleva la fecha editorial sin tocar la original. Reordenar la entrada o repetir una designación no cambia fecha, auditoría ni etiqueta si el contexto sigue igual. |
 | **Markdown y privacidad** | HTML crudo, esquemas de enlace activos y atributos no permitidos no llegan al DOM como contenido ejecutable. El público no ve fuentes internas, procedencia, identidad de cuenta, metadatos privados ni claves S3; una cookie administrativa no cambia esa proyección. |
