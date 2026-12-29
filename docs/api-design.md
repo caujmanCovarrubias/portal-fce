@@ -43,7 +43,7 @@ Las rutas de las tablas se muestran sin `/api/v1`. Los códigos son las respuest
 | ID · método y ruta | Propósito y permiso | Entrada → salida | Respuestas específicas | RF |
 |---|---|---|---|---|
 | **ED-01 · `GET /admin/publicaciones`** | Listar publicaciones para trabajo editorial. `publicaciones.leer`. | Paginación y `estado?` efectivo → `Pagina<FilaEditorial>`, por última modificación e ID descendentes. | `200`, `422`. | Soporte a RF-008–010, RF-014–015 |
-| **ED-02 · `POST /admin/publicaciones`** | Crear borrador con enlace generado por el backend. `publicaciones.crear`. | `BorradorNuevo` → `PublicacionAdmin`, `Location` y `ETag` de ED-03. | `201`, `409` para conflicto no resuelto, `422`. | RF-008, RF-010, RF-016, RF-018–022, RF-024–025 |
+| **ED-02 · `POST /admin/publicaciones`** | Crear borrador con enlace generado por el backend. `publicaciones.crear`; si el responsable no es el actor, exigir además `publicaciones.asignar_responsable`. Una fuente documental requiere permiso de consulta. | `BorradorNuevo` → `PublicacionAdmin`, `Location` y `ETag` de ED-03. | `201`, `409` para conflicto no resuelto, `422`. | RF-008, RF-010, RF-016, RF-018–022, RF-024–025 |
 | **ED-03 · `GET /admin/publicaciones/{publicacion_id}`** | Leer datos estructurados para editar. `publicaciones.leer` sobre el recurso. | ID → `PublicacionAdmin` y `ETag`. | `200`, `404`. | Soporte a RF-009, RF-025, RF-027 |
 | **ED-04 · `PATCH /admin/publicaciones/{publicacion_id}`** | Editar o transicionar de forma condicional. Permiso según variante; cambiar el vencimiento de una vigente requiere además `publicaciones.archivar`. | ID, `If-Match`, `EdicionEditorial` o `TransicionEditorial` → `PublicacionAdmin` y `ETag`. | `200`, `403`, `404`, `409`, `412`, `422`, `428`. | RF-009–010, RF-012, RF-014–022, RF-024–025, RF-027 |
 
@@ -76,7 +76,7 @@ Desactivar impide nuevas asignaciones y conserva las previas. El contrato no inc
 | **DO-06 · `GET /admin/publicaciones/{publicacion_id}/documentos`** | Leer adjuntos e imagen principal. `publicaciones.leer` y `documentos.leer` en el contexto. | ID de publicación → `VinculosDocumento` y `ETag`. | `200`, `404`. | RF-037, RF-041 |
 | **DO-07 · `PUT /admin/publicaciones/{publicacion_id}/documentos`** | Reemplazar adjuntos e imagen principal como una unidad. `publicaciones.editar` y `documentos.vincular` en el contexto. | ID, `If-Match`, `VinculosDocumento` completo → `VinculosDocumento` y `ETag`. | `200`, `404`, `409`, `412`, `422`, `428`. | RF-037, RF-041; efecto sobre RF-027 |
 
-El adaptador web obtiene de BE-02 el contexto de publicación y lo pasa a BE-04, que escribe los vínculos. BE-04 no llama de vuelta a BE-02. DO-05 cubre al administrador central; no habilita acceso público fuera del contexto de una publicación ni define todavía la política para otros roles.
+El adaptador web solo adapta HTTP. En DO-07, BE-02 coordina la transacción y BE-04 es el único escritor de los vínculos y de la designación de imagen principal. BE-04 no llama de vuelta a BE-02. DO-05 cubre al administrador central; no habilita acceso público fuera del contexto de una publicación ni define la política para futuros roles.
 
 ### 2.6 Contrato interno — auditoría (BE-06)
 
@@ -89,7 +89,7 @@ El adaptador web obtiene de BE-02 el contexto de publicación y lo pasa a BE-04,
 | Tipo | Definición |
 |---|---|
 | `ID` | Cadena decimal positiva sin ceros iniciales, dentro del rango `BIGINT UNSIGNED`; los valores de ruta son obligatorios. No se usan números JSON para IDs. |
-| `Enlace` | Cadena canónica de enlace permanente, en minúsculas y sin espacios, dentro de la longitud de ARQ-04. `{enlace}` es obligatorio. |
+| `Enlace` | Cadena canónica de enlace permanente, en minúsculas y sin espacios, dentro de la longitud de ARQ-04. Para nuevas publicaciones, el backend genera un segmento legible con un sufijo derivado del ID. Los enlaces emitidos se conservan. `{enlace}` es obligatorio. |
 | `Instante` / `Dia` | Cadena RFC 3339 con zona explícita / cadena de fecha civil `AAAA-MM-DD`. Las respuestas de instantes usan UTC. |
 | `Estado` | `borrador`, `vigente`, `historica`, `retirada`. Estado público filtrable: solo `vigente`, `historica`. |
 | `Prioridad` | `normal`, `destacada`, `urgente`. |
@@ -195,14 +195,14 @@ Datos ficticios. **ID-02**, respuesta; la cookie de sesión viaja por separado, 
 {
   "titulo": "Taller de orientación académica",
   "resumen": "Sesión informativa de la Facultad.",
-  "enlace": "taller-orientacion-academica",
-  "url_canonica": "https://portal.example/publicaciones/taller-orientacion-academica",
+  "enlace": "taller-orientacion-academica-17",
+  "url_canonica": "https://portal.example/publicaciones/taller-orientacion-academica-17",
   "primera_publicacion_en": "2026-12-22T15:00:00Z",
   "ultima_actualizacion_en": "2026-12-22T15:30:00Z",
   "imagen_principal": {
     "id": "42",
     "etiqueta": "Imagen del taller",
-    "url_contenido": "/api/v1/publico/publicaciones/taller-orientacion-academica/documentos/42/contenido"
+    "url_contenido": "/api/v1/publico/publicaciones/taller-orientacion-academica-17/documentos/42/contenido"
   },
   "cuerpo": "<h2>Información</h2><p>La sesión es <strong>gratuita</strong>.</p>",
   "clasificacion": {
@@ -216,7 +216,7 @@ Datos ficticios. **ID-02**, respuesta; la cookie de sesión viaja por separado, 
     {
       "id": "42",
       "etiqueta": "Imagen del taller",
-      "url_contenido": "/api/v1/publico/publicaciones/taller-orientacion-academica/documentos/42/contenido"
+      "url_contenido": "/api/v1/publico/publicaciones/taller-orientacion-academica-17/documentos/42/contenido"
     }
   ]
 }
@@ -255,8 +255,10 @@ Se excluyen también procedencia sensible, claves S3, credenciales, verificadore
 ### Carga y descarga
 
 - DO-02 verifica tamaño, tipo real y contenido antes de registrar el archivo. No basta el MIME declarado por el cliente. Devuelve `201` solamente después de confirmar el objeto en S3 privado y su registro en MySQL. Las cargas parciales se tratan según ARQ-04; no se mantienen transacciones MySQL abiertas durante la transferencia.
-- PU-04 verifica la publicación elegible, el vínculo y la visibilidad del documento antes de descargar. Un archivo privado, inexistente o usado solo como fuente produce el mismo `404` público. DO-05 verifica la sesión y el permiso del repositorio.
-- Usar nombre seguro en `Content-Disposition`; admitir presentación en línea solo para imágenes de formatos aprobados y servir los demás documentos como adjuntos. El contrato inicial no exige `Range` ni devuelve URL directas a S3. El retiro o cambio de visibilidad corta nuevas entregas por ese contexto, sin afectar otros vínculos autorizados ni recuperar bytes ya enviados.
+- **PU-04:** BE-05 coordina una sola lectura consistente en el MySQL primario, con un mismo instante UTC para comprobar elegibilidad efectiva, vínculo existente y documento público. No se combinan resultados de lecturas independientes. Un archivo privado, inexistente o usado solo como fuente produce el mismo `404` público.
+- **DO-05:** comprobar cuenta, sesión, capacidades vigentes y acceso al documento en una transacción breve con el orden de bloqueo de ARQ-04. Confirmar la actividad de sesión al autorizar el inicio; si falla la transacción, no se inicia la descarga.
+- **Transferencia (ARQ-10, C-01):** finalizar la lectura o transacción antes de abrir S3. La autorización vale solo para esa solicitud y la clave exacta del objeto. Si el cambio de acceso se confirmó antes de la decisión, la solicitud se deniega. Una descarga previamente autorizada puede completarse después de una revocación, aunque aún no haya abierto S3. Toda nueva solicitud, incluidos reintentos y reconexiones, comprueba nuevamente los permisos. Si falla S3 se aplica la respuesta de la sección 7 según se hayan enviado bytes. El contrato inicial no exige `Range` ni devuelve URL directas a S3.
+- Usar nombre seguro en `Content-Disposition`; admitir presentación en línea solo para imágenes de formatos aprobados y servir los demás documentos como adjuntos. La imagen principal usa una versión preparada para web y validada según ARQ-07, servida por PU-04 con `no-store`. Quitar la designación elimina la imagen de la proyección, pero puede conservar un adjunto autorizado. Desvincular o retirar invalida el acceso en ese contexto; privatizar corta las nuevas descargas públicas del documento en todos sus contextos.
 
 ## 6. Ciclo editorial, ETag y solicitudes repetidas
 
@@ -270,7 +272,7 @@ Se excluyen también procedencia sensible, claves S3, credenciales, verificadore
 
 Al publicar o editar una vigente se valida el resultado completo: título, resumen, cuerpo, responsable, tipo, alcance, carreras y al menos una fuente válida. Universitario admite cero carreras; facultativo, cero o más; carrera, exactamente una. Varias carreras exigen alcance facultativo. Las asignaciones nuevas deben estar activas y las existentes mantienen sus referencias. La fecha original y el enlace son inmutables. Un vencimiento sin persistir todavía no mantiene la tarjeta en portada. La edición ordinaria y los vínculos se cambian en borrador y vigente; edición de históricas, restauración y programación no forman parte de estas operaciones.
 
-**Cambios de adjuntos o imagen principal.** DO-07 normaliza el conjunto de IDs y lo compara con el conjunto vigente bajo bloqueo. Añadir o quitar adjuntos, asignar o quitar la imagen principal, o cambiarla por otra **actualiza `ultima_modificacion_en` en la misma transacción** que los vínculos y su auditoría. BE-02 usa el instante UTC de la edición y asegura que sea mayor que el anterior; si ambos coinciden a la precisión de `DATETIME(6)` o el reloj retrocede, avanza el valor anterior en un microsegundo. El adaptador coordina BE-04 para los vínculos y BE-02 para la fecha editorial; no hay escritura cruzada de datos. La nueva fecha se refleja en ED-03 y, si procede, en PU-03, sin cambiar la primera publicación. Si solo cambia el orden de entrada, o se repite exactamente la designación, no cambia la fecha, no se escribe una auditoría y se conserva el ETag si el contexto no ha cambiado. Editar globalmente metadatos de un documento en DO-04 no se trata como una edición de los vínculos de todas las publicaciones que lo usan.
+**Cambios de adjuntos o imagen principal.** BE-02 coordina DO-07: comprueba permisos, estado y ETag bajo bloqueo y compara el conjunto normalizado con el vigente. BE-04 es el único escritor de los vínculos y la designación. Ante un cambio efectivo, BE-02 **actualiza `ultima_modificacion_en` y coordina AU-01 en la misma transacción**. Usa el instante UTC de la edición; si coincide con el anterior a la precisión de `DATETIME(6)` o el reloj retrocede, avanza el valor anterior en un microsegundo. La nueva fecha se refleja en ED-03 y, si procede, en PU-03, sin cambiar la primera publicación. Un cambio de orden o una designación repetida no cambia la fecha, no escribe auditoría y conserva el ETag si el contexto sigue igual. DO-04 no constituye una edición de los vínculos de las publicaciones que usan el documento.
 
 ### Generación y validación de ETag fuertes
 
@@ -381,9 +383,10 @@ Este contrato no incorpora programación, previsualización pública, navegació
 | **Cambio documental y fecha** | Añadir o quitar un adjunto o cambiar la imagen eleva la fecha editorial sin tocar la original. Reordenar la entrada o repetir una designación no cambia fecha, auditoría ni etiqueta si el contexto sigue igual. |
 | **Markdown y privacidad** | HTML crudo, esquemas de enlace activos y atributos no permitidos no llegan al DOM como contenido ejecutable. El público no ve fuentes internas, procedencia, identidad de cuenta, metadatos privados ni claves S3; una cookie administrativa no cambia esa proyección. |
 | **Archivos** | Multipart correcto e inválido, archivo demasiado grande, MIME no admitido, objeto S3 indisponible, vínculo ajeno e imagen privada. Reutilizar el mismo documento en otra publicación elegible conserva ese acceso. |
+| **Autorización de descarga** | Retiro, desvinculación, privatización o revocación aplicable antes y después del punto de decisión. La transferencia ya autorizada puede completar; un nuevo intento vuelve a comprobar permisos. Quitar solo la designación conserva la descarga si el vínculo sigue autorizado. |
 | **Fechas y búsqueda** | Instante igual a `desde` incluido; igual a `hasta` excluido. Selección de un solo día en el frontend produce el intervalo local apropiado. Probar límites de calendario, total filtrado, relevancia, términos cortos y filtros combinados. |
 | **Contrato OpenAPI** | Comprobar que tipos, nulabilidad, uniones, esquemas de error, códigos y encabezados coincidan con el comportamiento de FastAPI cuando se implemente. |
 
-**Pendientes para implementación y validación:** selección de bibliotecas de Markdown y sanitización; parámetros de sesión y CSRF; límites de paginación, contenido y archivos; rendimiento de búsqueda; formatos de imagen aptos para presentación en línea; metadatos y atribuciones publicables; política exacta de acceso documental fuera del contexto de una publicación; edición de históricas, restauraciones e invalidación de caché si se habilita. Los riesgos de exposición de datos, conflictos concurrentes y fallos parciales MySQL–S3 se verifican con los escenarios anteriores.
+**Pendientes para implementación y validación:** bibliotecas de Markdown y sanitización; parámetros de sesión y CSRF; límites de paginación, contenido e imágenes; rendimiento de búsqueda; metadatos y atribuciones publicables; comprobación de revocación y `no-store`. El acceso público independiente se deniega. Los escenarios anteriores se trasladan a la planificación Scrum según [ARQ-10 §6](architecture-review.md#6-pruebas-y-criterios-trasladados-al-product-backlog); todavía no se han ejecutado.
 
 **Fuentes:** [arquitectura](architecture.md), [módulos](module-design.md), [modelo de datos](data-model.md), [diccionario de datos](data-dictionary.md), [visión](product-vision.md), [decisiones](decision-log.md), [requisitos funcionales](functional-requirements.md), [requisitos no funcionales](non-functional-requirements.md), [reglas de negocio](business-rules.md), [alcance](mvp-scope.md), [línea base](requirements-baseline.md) y [riesgos](risk-register.md).

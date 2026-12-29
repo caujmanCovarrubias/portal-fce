@@ -17,7 +17,7 @@ El monolito FastAPI de [ARQ-01](architecture.md) se organiza en seis módulos: t
 
 - **Objetivo y límites.** Identificar al actor y decidir si puede ejecutar una acción para un alcance institucional dado. El módulo propietario aporta el alcance del recurso; Identidad no consulta publicaciones, documentos ni catálogos para reconstruirlo.
 - **MVP y trazabilidad.** Inicio y cierre de sesión del administrador central (RF-001–002). Aplica sesiones de servidor, cookies seguras y autorización en backend (DEC-008, DEC-016; RN-001–007; RNF-001–006). El alta inicial del administrador es una necesidad operativa. Preparar el alcance por unidad no convierte RF-006 en Must ni exige un panel de usuarios o roles.
-- **Entidades propias.** Cuenta, credencial de autenticación, sesión y asignación de rol y alcance. El alcance se representa mediante una referencia institucional.
+- **Entidades propias.** Cuenta, credencial de autenticación, sesión, rol y asignación de rol. En V1.0 el alcance del administrador central es global e implícito; no se persiste una asignación por unidad.
 - **Dependencias e interfaces.** Usa BE-06 para registrar una acción administrativa relevante. Expone *iniciar sesión*, *cerrar y revocar sesión*, *resolver actor autenticado* y *autorizar acción para actor y alcance*.
 - **Pruebas necesarias.** Credenciales válidas e inválidas, límites de intentos, revocación efectiva al salir, rechazo de sesiones vencidas o cuentas inactivas, protección CSRF en integración con el adaptador web y denegación cuando falte permiso o el alcance no corresponda.
 - **Ampliación.** Cambio y recuperación de contraseña y gestión de desactivación (RF-003 y RF-007, *Should*); administración de usuarios, roles y delegación por unidad en el incremento correspondiente (RF-004–006).
@@ -29,6 +29,7 @@ El monolito FastAPI de [ARQ-01](architecture.md) se organiza en seis módulos: t
 - **Entidades propias.** Publicación, estado y fechas editoriales, prioridad, enlace permanente, referencia al responsable, fuentes editoriales, palabras clave y asignaciones de carrera, destinatario y categoría. Una fuente que remite a un archivo referencia un documento de BE-04 sin replicar sus metadatos ni su política de acceso.
 - **Dependencias e interfaces.** BE-01 autoriza, BE-03 valida clasificaciones, BE-04 gestiona vínculos documentales y BE-06 registra operaciones relevantes. Expone *guardar borrador*, *editar*, *publicar*, *retirar*, *archivar*, *aplicar vencimientos* y un *contrato de lectura editorial* con criterios de elegibilidad y campos publicables. BE-05 usa ese contrato para acceder a los datos editoriales.
 - **Pruebas necesarias.** Transiciones válidas e inválidas, condiciones de publicación, prioridad autorizada, alcance de carrera o facultativo para varias carreras, enlace único, conservación de la fecha original y registro de última modificación. Verificar el instante de vencimiento incluso si se retrasa la actualización persistida del estado.
+- **Coordinación de DO-07 (ARQ-10, I-01).** BE-02 comprueba permisos, estado y ETag y coordina una sola transacción. BE-04 escribe los vínculos y la designación. Si el cambio es efectivo, BE-02 actualiza la fecha editorial y coordina AU-01.
 - **Ampliación.** Previsualización, campos particulares por tipo e identificación separada del proveedor de la información (RF-011, RF-023 y RF-026, *Should*); programación y advertencias de posibles duplicados según V1.1 (RF-013 y RF-028; RN-019, RN-023 y RN-030).
 
 ### BE-03 — Catálogos · Negocio
@@ -42,7 +43,7 @@ El monolito FastAPI de [ARQ-01](architecture.md) se organiza en seis módulos: t
 
 ### BE-04 — Gestión documental · Negocio
 
-- **Objetivo y límites.** Gestionar metadatos, procedencia, visibilidad, vínculos y acceso a los binarios en S3. Decide qué archivo y metadatos pueden exponerse a partir del contexto verificado que recibe, sin consultar de vuelta a BE-02. La política exacta de acceso fuera del contexto de una publicación queda pendiente.
+- **Objetivo y límites.** Gestionar metadatos, procedencia, visibilidad, vínculos y acceso a los binarios en S3. Decide qué archivo y metadatos pueden exponerse en el contexto verificado, sin consultar de vuelta a BE-02. El acceso público independiente está denegado. DO-05 permite la descarga administrativa del repositorio con autorización vigente según ARQ-07.
 - **MVP y trazabilidad.** Cargar documentos e imágenes, registrar descripción y procedencia, fijar visibilidad, reutilizar documentos en varias publicaciones, consultar el repositorio, descargar con autorización y gestionar la imagen principal (RF-034–039 y RF-041; DEC-005, DEC-018; RN-038–042 y RN-044–046). Gestionar la imagen principal es obligatorio; incluirla en cada publicación no lo es. Un adjunto privado sigue siendo privado aunque se vincule a una publicación pública.
 - **Entidades propias.** Documento, metadatos y procedencia documental, referencia al objeto S3 y vínculo documento–publicación con su función, como adjunto o imagen principal. BE-02 coordina el cambio editorial; BE-04 es el único que escribe el vínculo.
 - **Dependencias e interfaces.** Usa BE-01 para administración y descargas protegidas, BE-06 para registrar operaciones relevantes y un adaptador de infraestructura para S3. Expone *registrar carga confirmada*, *consultar repositorio*, *asociar o desvincular*, *asignar o quitar imagen principal* y *resolver metadatos y descarga autorizada*. En el flujo público recibe un contexto comprobado dentro del backend; no confía en un indicador de visibilidad remitido por el cliente.
@@ -75,7 +76,7 @@ El monolito FastAPI de [ARQ-01](architecture.md) se organiza en seis módulos: t
 | **Panel editorial — Next.js** | Formularios de autenticación, edición, catálogos y repositorio documental. Presenta estados y errores; FastAPI valida y autoriza cada operación protegida. |
 | **Adaptador web — FastAPI** | Traduce solicitudes y respuestas REST/OpenAPI, maneja cookies y aplica controles web como CSRF. Delega las decisiones de negocio a los módulos. |
 | **Persistencia y archivos** | Adaptadores de MySQL y S3, migraciones y coordinación transaccional. Las reglas editoriales y de acceso corresponden a los módulos. |
-| **Reloj y ejecución periódica** | Proporcionan la referencia temporal y disparan la evaluación de vencimientos. BE-02 decide y aplica la transición. El mecanismo de ejecución queda pendiente. |
+| **Reloj y ejecución periódica** | Proporcionan la referencia temporal y disparan la evaluación de vencimientos según [ARQ-09 §4](infrastructure-design.md#4-arquitectura-de-alojamiento-y-despliegue). BE-02 decide y aplica la transición. |
 | **Operación y calidad** | Configuración, secretos, entornos separados, observabilidad, respaldos, CI/CD y pruebas. Atienden los RNF y los criterios generales de entrega. |
 
 ## 4. Matriz y diagrama de dependencias
@@ -122,7 +123,7 @@ flowchart LR
     end
 ```
 
-El orden posible de proveedores a consumidores es **BE-06 → BE-01 → {BE-03, BE-04} → BE-02 → BE-05**. Para adjuntar, BE-02 aporta a BE-04 el contexto editorial. Para descargar desde el portal, BE-05 verifica primero el contexto con BE-02 y después solicita a BE-04 la autorización documental. Así se evita que BE-04 tenga que llamar de vuelta a BE-02. Auditoría recibe el contexto de sus consumidores sin consultarlos.
+El orden posible de proveedores a consumidores es **BE-06 → BE-01 → {BE-03, BE-04} → BE-02 → BE-05**. Para adjuntar, BE-02 aporta a BE-04 el contexto editorial. En PU-04, BE-05 coordina una sola lectura consistente en el MySQL primario: aplica la elegibilidad de BE-02 y las condiciones de vínculo y visibilidad de BE-04 con un único instante UTC. La lectura termina antes de abrir S3. Una descarga ya autorizada puede completarse después de una revocación; cada nueva solicitud vuelve a comprobar el acceso según [ARQ-05 §5](api-design.md#5-contenido-enriquecido-privacidad-y-archivos). Auditoría recibe el contexto de sus consumidores sin consultarlos.
 
 ## 5. Matriz de trazabilidad de los 45 Must
 
@@ -146,9 +147,9 @@ La validación integrada cubre el recorrido **iniciar sesión → clasificar y g
 
 | Frente | Pendiente de definición o validación |
 |---|---|
-| **Ciclo editorial** | Tabla definitiva de transiciones y restauraciones, mecanismo de vencimiento y política de actualización de cachés y proyecciones públicas. |
-| **Acceso documental** | Política exacta para consultar o descargar documentos y metadatos **fuera del contexto de una publicación**. La matriz de acceso al repositorio, la existencia de acceso público independiente y sus condiciones quedan por definir. En cualquier contexto se mantiene la protección de archivos privados y de la procedencia sensible. |
-| **Identidad y seguridad** | Alta inicial, permisos específicos, parámetros de sesión, revocación, cookies, CSRF y límites de autenticación. |
+| **Ciclo editorial** | Validar transiciones, vencimiento y caché según ARQ-05, ARQ-08 y ARQ-09. La recuperación operativa no añade una transición editorial. |
+| **Acceso documental** | Verificar la decisión consistente de PU-04, la autorización administrativa de DO-05 y la denegación pública fuera de contexto. La política administrativa para futuros roles queda para su incremento. |
+| **Identidad y seguridad** | Validar aprovisionamiento, parámetros de sesión y CSRF y límites de autenticación según ARQ-07. |
 | **Archivos y auditoría** | Formatos y tamaños exactos, reconciliación de cargas incompletas, catálogo de acciones auditables y detalles de consistencia y retención. |
 | **Búsqueda** | Validar relevancia, filtros, índices y paginación sobre MySQL con datos en español, manteniendo los criterios de visibilidad editorial. |
 

@@ -138,7 +138,7 @@ La selección visual **Desde/Hasta** usa fechas civiles inclusivas. P2 envía co
 - **Fuente interna:** descripción, enlace o documento autorizado que respalda la publicación. Un documento elegido como fuente no se adjunta automáticamente. El panel indica que las filas de fuentes y la identificación de cuenta no se publican.
 - **Cita o atribución pública:** se añade al cuerpo revisado solo con autorización expresa. El editor distingue claramente el texto público de las fuentes internas; no lleva al portal nombres de cuenta, localizadores internos, procedencia sensible ni claves S3.
 - **Adjunto:** elegir uno existente o cargarlo con archivo y procedencia. **Privado** es el valor inicial. Las etiquetas **Público** y **Privado** se muestran con texto. **Quitar de esta publicación** modifica el vínculo y conserva el archivo del repositorio.
-- **Imagen principal:** seleccionar una imagen compatible entre los adjuntos o **Sin imagen principal**. Si es privada, no se mostrará en el portal. Quitar su vínculo elimina la designación en el mismo guardado. No se usa un PDF o afiche completo como imagen principal.
+- **Imagen principal:** seleccionar entre los adjuntos una imagen preparada para web que cumpla los límites de formato, peso y dimensiones, o elegir **Sin imagen principal**. Quitar solo la designación deja el adjunto y su descarga si el contexto sigue autorizado. Quitar el vínculo también elimina la designación en el mismo guardado. Una imagen privada no se muestra en el portal. Si un original apto como adjunto excede los límites de imagen principal, se puede cargar una versión liviana autorizada por el mismo flujo. No se usa un PDF o afiche completo como imagen principal.
 - **Visibilidad global:** al cambiarla en A6, explicar que puede afectar a otras publicaciones que usan el archivo. No mostrar un recuento de usos que la API no entrega.
 
 ## 6. Validación, estados y conflictos
@@ -147,7 +147,7 @@ La selección visual **Desde/Hasta** usa fechas civiles inclusivas. P2 envía co
 |---|---|
 | **Borrador incompleto** | Título no vacío y responsable identificado. Permitir guardar aunque falten datos para publicar. Indicar los campos requeridos en la etapa correspondiente. |
 | **Publicación o edición de vigente** | Validar título, resumen, cuerpo, tipo, responsable, alcance, carreras y al menos una fuente válida. Universitario: cero carreras; facultativo: cero o más; carrera: exactamente una. Conservar las referencias históricas y no permitir nuevas asignaciones a elementos inactivos. FastAPI valida el agregado completo. |
-| **Cargar archivo** | Mostrar formatos y tamaños validados para el entorno, exigir archivo y procedencia, y explicar rechazos `413` o `415`. No asumir que el tipo declarado por el navegador garantiza el contenido real. |
+| **Cargar archivo** | Mostrar formatos y tamaños validados para el entorno y los límites de peso y dimensiones para la imagen principal. Exigir archivo y procedencia, y explicar rechazos `413` o `415`. No asumir que el tipo declarado por el navegador garantiza el contenido real. |
 | **Carga y guardado** | Mantener estructura y anunciar el estado sin desplazar el foco; prevenir clics duplicados. Mostrar progreso si se conoce y, si no, un mensaje de carga sin porcentaje ficticio. |
 | **Éxito** | Mensajes contextualizados: **Borrador guardado**, **Publicación vigente**, **Adjuntos guardados** o **Documento registrado**. Mantener la tarea en curso. |
 | **Vacío** | Distinguir falta inicial de datos de falta de coincidencias. Ofrecer **Nueva publicación**, **Limpiar filtros** o **Ver publicaciones** según contexto; ausencia de adjuntos no es error. |
@@ -191,10 +191,10 @@ Los componentes de presentación no deciden permisos ni reproducen reglas editor
 
 | Must | Cobertura de interfaz y contrato |
 |---|---|
-| RF-001–002 | A1 y marco administrativo: iniciar, recuperar y cerrar sesión (ID-01–04). |
+| RF-001–002 | A1 y marco administrativo: iniciar sesión, consultar la sesión vigente y sus capacidades, y cerrar sesión (ID-01–04). |
 | RF-008–010 | A3/A4: crear, editar y guardar borrador (ED-02–04). |
 | RF-012, RF-014–016 | A4: publicar, retirar, archivar y fijar vigencia (ED-04; ED-02 permite preparar el vencimiento). |
-| RF-017–022 | A3/A4: prioridad, tipo, alcance, carreras, públicos, categorías y palabras clave (ED-02/04 y catálogos). |
+| RF-017–022 | A3/A4: tipo, alcance, carreras, públicos, categorías y palabras clave (ED-02/04 y catálogos). ED-02 crea con prioridad `normal`; cambiarla corresponde a A4 mediante ED-04. |
 | RF-024–025, RF-027 | A3/A4: fuentes y responsable; A4/P3: fecha de actualización (ED-02–04, DO-07 y PU-03). |
 | RF-029–033 | A5: cuatro catálogos y activación o desactivación (CA-01–04). |
 | RF-034–039, RF-041 | A4/A6: carga, metadatos, visibilidad, reutilización, consulta e imagen principal; A6/P3: descargas autorizadas (DO-01–07, PU-04). |
