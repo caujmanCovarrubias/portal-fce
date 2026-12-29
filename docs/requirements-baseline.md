@@ -35,7 +35,7 @@ Se mantienen MySQL (no PostgreSQL), monolito modular con frontend/backend separa
 - No confundir requisitos aprobados con implementación realizada. Ningún módulo del segundo proyecto se ha programado todavía.
 - La matriz MoSCoW determina el alcance funcional de V1.0. Los requisitos no funcionales son transversales, con objetivos de producción sujetos a validación. Las reglas de negocio vinculadas a funcionalidades futuras se activan con dichas funcionalidades.
 - Todavía debe elaborarse la matriz detallada entre RF, RNF, RN, historias de usuario y pruebas. Los criterios generales de aceptación no sustituyen los criterios específicos de cada historia.
-- Quedan pendientes los parámetros de ejecución y seguridad; las transiciones editoriales completas; campos por tipo, tamaños y formatos documentales, límites de sesiones y permisos específicos; el modelo de datos, contratos API, wireframes, presupuesto, proveedor, autorización y condiciones de producción.
+- EP-02 documentó el modelo de datos, el contrato API, las vistas, las transiciones de V1.0 y los controles de seguridad e infraestructura. [ARQ-10](architecture-review.md) registra su revisión y las correcciones aprobadas. Quedan por verificar sus parámetros y resultados operativos y por confirmar proveedor, presupuesto y autorización institucional. Los campos específicos por tipo (RF-023) siguen siendo *Should*.
 - El buscador debe diseñarse con MySQL. La tolerancia a errores se evaluará en V1.1; no se asume disponibilidad de extensiones de PostgreSQL.
 - Los objetivos de rendimiento, disponibilidad, recuperación y accesibilidad son metas aprobadas, no certificaciones ni garantías.
 - El roadmap de las áreas específicas del futuro portal institucional se refinará más adelante. Los documentos actuales cubren en detalle el alcance editorial acordado.
@@ -65,7 +65,7 @@ Ejemplo: CR-001, incorporar generación automática de noticias al MVP. Evaluar 
 
 No se considera que el repositorio o una versión Git existan hasta comprobarlos. La versión v0.1.0 designa la línea base documental propuesta, no una versión funcional del portal.
 
-## Próxima épica: EP-02 — Diseño técnico y arquitectura
+## EP-02 — Diseño técnico y arquitectura
 
 | ID | Tarea |
 |---|---|
@@ -78,9 +78,9 @@ No se considera que el repositorio o una versión Git existan hasta comprobarlos
 | ARQ-07 | Diseñar autenticación y permisos |
 | ARQ-08 | Definir estructura de carpetas |
 | ARQ-09 | Diseñar infraestructura |
-| ARQ-10 | Revisar y aprobar arquitectura |
+| ARQ-10 | [Revisión integral y cierre documental aprobados](architecture-review.md) |
 
-Después: EP-03, Product Backlog e historias de usuario, criterios de aceptación, prioridades, estimación, Definition of Done y Sprint Planning. Aplicar refinamiento progresivo y entregas verticales; detallar primero lo imprescindible para próximos sprints.
+La aprobación de ARQ-10 conserva los requisitos y prioridades de REQ-08. El [traslado a EP-03](architecture-review.md#6-pruebas-y-criterios-trasladados-al-product-backlog) identifica criterios de aceptación y pruebas **pendientes de planificación y ejecución**. EP-03 elaborará Product Backlog, historias, prioridades, estimación, Definition of Done y Sprint Planning con refinamiento progresivo y entregas verticales. El cierre documental no inicia esa épica.
 
 ## Uso con el agente de desarrollo
 
